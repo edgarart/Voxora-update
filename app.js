@@ -133,6 +133,21 @@
       if (user) topProfile.innerHTML = avatarHTML(profile);
     }
 
+    // Phone "More" menu: copies the nav links hidden on small screens into a pop-up sheet
+    const sidebar = document.querySelector(".sidebar");
+    const moreBtn = document.querySelector(".nav-more");
+    const sheet = document.getElementById("moreSheet");
+    if (sidebar && moreBtn && sheet && !sheet.childElementCount) {
+      document.querySelectorAll(".nav a.m-hide").forEach((a) => sheet.appendChild(a.cloneNode(true)));
+      const setOpen = (open) => {
+        sidebar.classList.toggle("more-open", open);
+        moreBtn.setAttribute("aria-expanded", String(open));
+      };
+      moreBtn.onclick = (e) => { e.stopPropagation(); setOpen(!sidebar.classList.contains("more-open")); };
+      document.addEventListener("click", (e) => { if (!sheet.contains(e.target)) setOpen(false); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
+    }
+
     // Sidebar bottom
     const mini = document.querySelector(".profile-mini");
     if (mini) {

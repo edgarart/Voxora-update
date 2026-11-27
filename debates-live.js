@@ -167,7 +167,7 @@
     const cat = window.activeCat || "All";
     if (page === "saved") ds = ds.filter((d) => store.get("saved", []).includes(d.id));
     if (page === "trending") ds.sort((a, b) => score(b) - score(a));
-    if (page === "home") ds = ds.slice(0, 2);
+    if (page === "home") ds = ds.slice(0, 4);
     if (q) ds = ds.filter((d) => (d.title + " " + (d.description || "") + " " + d.category).toLowerCase().includes(q));
     if (cat !== "All") ds = ds.filter((d) => d.category === cat);
 
@@ -328,7 +328,7 @@
         side_b: $("sideB").value.trim() || "Disagree",
       });
       submit.disabled = false;
-      submit.textContent = "Publish debate ↗";
+      submit.textContent = "Publish debate →";
       if (error) {
         console.error("Publish error:", error);
         showMessage("Your debate could not be published: " + esc(error.message), true);

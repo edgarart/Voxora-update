@@ -217,7 +217,7 @@
   async function memberPage() {
     const id = new URLSearchParams(location.search).get("id");
     if (!id) {
-      content.innerHTML = '<div class="empty">No member selected. <a href="accounts.html" style="color:var(--accent)">Find someone on Accounts</a>.</div>';
+      content.innerHTML = '<div class="empty">No member selected. <a href="accounts.html" style="color:var(--accent)">Find someone on People</a>.</div>';
       return;
     }
     if (user && id === user.id) {
@@ -253,7 +253,7 @@
       ? `<button class="btn ${following ? "" : "primary"} follow-toggle" type="button" id="followButton" aria-pressed="${following}">${following ? "Following ✓" : "Follow"}</button>`
       : `<a class="btn primary" href="${signInUrl()}">Sign in to follow</a>`;
 
-    content.innerHTML = profileHeader(p, counts, action + '<a class="btn ghost" href="accounts.html">← All accounts</a>');
+    content.innerHTML = profileHeader(p, counts, action + '<a class="btn ghost" href="accounts.html">← All people</a>');
     setupLists(p.id);
 
     const button = $("followButton");
