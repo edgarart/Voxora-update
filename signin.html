@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Sign in or create your Voxora account."><title>Sign in · Voxora</title><link rel="icon" href="Voxora-logo.png"><link rel="stylesheet" href="styles.css"><script>try{var t=JSON.parse(localStorage.getItem("voxora_theme"));if(t)document.documentElement.dataset.theme=t}catch(e){}</script></head>
+<body data-page="signin">
+<div class="shell"><aside class="sidebar"><a class="brand" href="index.html"><img class="brand-logo" src="Voxora-logo.png" alt="Voxora logo"><span class="brand-name">voxora</span></a><div class="nav-label">YOUR SPACE</div><nav class="nav" aria-label="Main navigation"><a href="index.html" class=""><span class="nav-ico" aria-hidden="true">⌂</span><span class="nav-text">Home</span></a><a href="debates.html" class=""><span class="nav-ico" aria-hidden="true">◈</span><span class="nav-text">Debates</span></a><a href="arena.html" class=""><span class="nav-ico" aria-hidden="true">⚔</span><span class="nav-text">1v1 Arena</span></a><a href="ai-lab.html" class=""><span class="nav-ico" aria-hidden="true">✦</span><span class="nav-text">AI Debate Lab</span></a><a href="trending.html" class=""><span class="nav-ico" aria-hidden="true">↗</span><span class="nav-text">Trending</span></a><a href="create.html" class=""><span class="nav-ico" aria-hidden="true">＋</span><span class="nav-text">Create</span></a><a href="saved.html" class=""><span class="nav-ico" aria-hidden="true">▣</span><span class="nav-text">Saved</span></a><a href="accounts.html" class=""><span class="nav-ico" aria-hidden="true">◎</span><span class="nav-text">Accounts</span></a><a href="profile.html" class=""><span class="nav-ico" aria-hidden="true">●</span><span class="nav-text">Profile</span></a><a href="about.html" class=""><span class="nav-ico" aria-hidden="true">ⓘ</span><span class="nav-text">About</span></a></nav><div class="sidebar-bottom"><div class="nav-label">ACCOUNT</div><a class="profile-mini signed-out" href="signin.html"><div class="avatar" aria-hidden="true">→</div><span class="mini-text"><b>Sign in</b><small>or create an account</small></span></a></div></aside><main class="main"><header class="topbar"><div><div class="eyebrow">VOXORA / account</div><h1 class="page-title">Sign in</h1><p class="sub">Sign in to vote, comment, follow members and start your own debates.</p></div><div class="actions"><button class="icon-btn" id="notifyBtn" title="Notifications" aria-label="Notifications">♧</button><button class="icon-btn" id="themeToggle" title="Toggle theme" aria-label="Switch theme">◐</button><a class="btn primary small top-signin" id="topSignIn" href="signin.html">Sign in</a><a href="profile.html" aria-label="Your profile" id="topProfile" hidden><div class="avatar">V</div></a></div></header><div id="pageContent">
+<div class="auth-wrap">
+  <div class="card auth-card" id="authCard">
+    <div class="auth-tabs" role="tablist" aria-label="Sign in or create an account">
+      <button class="topic-chip selected" type="button" role="tab" aria-selected="true" data-mode="signin">Sign in</button>
+      <button class="topic-chip" type="button" role="tab" aria-selected="false" data-mode="signup">Create account</button>
+    </div>
+    <h2 id="authTitle">Welcome back</h2>
+    <form id="authForm">
+      <div class="field" id="usernameField" hidden><label for="authUsername">Username</label><input id="authUsername" autocomplete="username" maxlength="24" placeholder="e.g. wanjiru_k"></div>
+      <div class="field"><label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com"></div>
+      <div class="field"><label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" required minlength="6" placeholder="At least 8 characters"></div>
+      <button class="btn primary auth-submit" type="submit" id="authSubmit">Sign in</button>
+      <button class="link-btn" type="button" id="forgotButton">Forgot password?</button>
+    </form>
+    <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
+  </div>
+
+  <div class="card auth-card" id="signedInCard" hidden>
+    <span class="tag green">SIGNED IN</span>
+    <h2>You're signed in as <span id="signedInName"></span></h2>
+    <p>You can vote, comment, follow members and start debates.</p>
+    <div class="actions"><a class="btn primary" href="profile.html">Go to your profile</a><a class="btn" href="debates.html">Explore debates</a><button class="btn ghost" type="button" id="signOutButton">Sign out</button></div>
+  </div>
+
+  <div class="card auth-card" id="resetCard" hidden>
+    <span class="tag purple">RESET PASSWORD</span>
+    <h2>Choose a new password</h2>
+    <form id="resetForm">
+      <div class="field"><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" required></div>
+      <button class="btn primary" type="submit">Save new password</button>
+    </form>
+    <p class="auth-message" id="resetMessage" role="status" aria-live="polite"></p>
+  </div>
+
+  <div class="card auth-side">
+    <span class="tag purple">WHY JOIN</span>
+    <ul class="auth-points">
+      <li><b>Vote and discuss</b>Take a side on any debate and add your reasoning.</li>
+      <li><b>Follow people</b>Keep up with members whose arguments make you think.</li>
+      <li><b>Start debates</b>Put your own questions to the community.</li>
+    </ul>
+  </div>
+</div></div><footer class="footer"><span>© <span id="footerYear">2026</span> Voxora. Think sharper. Debate better.</span><span><a id="contactLink" href="mailto:voxorake%40gmail.com">Contact</a> · <a href="about.html">About</a> · <a href="https://www.instagram.com/voxorake/" target="_blank" rel="noopener">Instagram ↗</a></span></footer></main></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script src="signin.js"></script>
+</body>
+</html>
