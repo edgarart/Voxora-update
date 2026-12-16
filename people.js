@@ -4,7 +4,14 @@
 (async () => {
   const page = document.body.dataset.page;
   const { sb, user, profile: myProfile } = await window.VoxoraApp.ready;
-  const { esc, tidy, displayName, avatarHTML, toast, signInUrl } = window.VoxoraApp;
+  const { esc, tidy, displayName, toast, signInUrl } = window.VoxoraApp;
+  // Newer versions of app.js don't include avatarHTML any more, so keep our own copy
+  const avatarHTML = window.VoxoraApp.avatarHTML || ((profile, className = "avatar") => {
+    const p = tidy(profile);
+    const fallback = window.VoxoraApp.DEFAULT_AVATAR || "default-avatar.svg";
+    const src = p?.avatar_url || fallback;
+    return `<img class="${className} avatar-photo" src="${esc(src)}" alt="${esc(displayName(p))}'s profile photo" onerror="this.onerror=null;this.src='${esc(fallback)}'">`;
+  });
   const $ = (id) => document.getElementById(id);
   const content = $("peopleContent");
 
