@@ -4,7 +4,8 @@
 //   • only the current speaker can post, and only while their clock runs
 //   • when the last turn ends, the debate is scored automatically and a winner is shown
 //   • the host can pause/resume the clock and delete the room at any time
-// Needs the two Supabase scripts: supabase-1v1-rooms.sql, then supabase-arena-turns.sql
+//   • public rooms can be watched live by anyone (spectators can't post); the host can make a room private
+// Needs the Supabase scripts: supabase-1v1-rooms.sql, supabase-arena-turns.sql, then supabase-spectate-and-streaks.sql
 
 (async () => {
   const { sb, user } = await window.VoxoraApp.ready;
@@ -14,6 +15,7 @@
   const roomList = $("roomList");
   const myRooms = $("myRooms");
   const myRoomsSection = $("myRoomsSection");
+  const liveList = $("liveList");
   const activeRoom = $("activeRoom");
 
   if (!sb) {
@@ -23,8 +25,8 @@
 
   const TURN_PRESETS = [60, 120, 180, 300, 600]; // seconds per turn
   const ROUND_PRESETS = [1, 2, 3, 4, 5, 6];      // turns per side
-  const STATE_FIELDS = ["status", "debate_started", "turn", "rounds", "timer_duration", "timer_remaining", "timer_started_at", "result"];
-  const LIST_FIELDS = "id, code, topic, status, created_by, created_at, result, room_members(user_id, side, profiles(username))";
+  const STATE_FIELDS = ["status", "debate_started", "turn", "rounds", "timer_duration", "timer_remaining", "timer_started_at", "result", "is_public"];
+  const LIST_FIELDS = "id, code, topic, status, is_public, created_by, created_at, result, room_members(user_id, side, profiles(username))";
 
   let current = null;    // the room you have open
   let channel = null;    // live updates for that room
@@ -32,6 +34,7 @@
   let clockOffset = 0;   // server time minus this device's time (ms)
   let alarmTurn = null;  // the turn we've already beeped for
   let advancing = false; // waiting for the server to move to the next turn
+  let watchers = 0;      // spectators with this room open right now (not counting the debaters)
 
   // ---------- SMALL HELPERS ----------
   const errText = (e) => esc(e?.message || String(e));
@@ -60,6 +63,10 @@
   const sideForTurn = (turn) => (turn % 2 === 0 ? "For" : "Against");
   const memberOnSide = (room, side) => (room.room_members || []).find((m) => m.side === side);
   const nameOf = (m) => (m ? (m.user_id === user?.id ? "You" : m.profiles?.username || "Debater") : "Waiting…");
+  const amMember = (room) => !!user && (room?.room_members || []).some((m) => m.user_id === user.id);
+  const watchLink = (id) => `${location.origin}${location.pathname}?watch=${encodeURIComponent(id)}`;
+  const EYE = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const LOCK = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 
   // Short beep alarm (no sound files needed)
   function beep(times = 3) {
@@ -122,22 +129,25 @@
     const isHost = user && room.created_by === user.id;
     const isMember = user && members.some((m) => m.user_id === user.id);
     const finished = room.status === "closed";
+    const live = room.status === "live";
     const tag = finished
       ? `<span class="tag blue">${esc(resultLine(room) || "Finished")}</span>`
-      : `<span class="tag ${room.status === "live" ? "coral" : ""}">${room.status === "live" ? "Live" : "Waiting"}</span>`;
+      : `<span class="tag ${live ? "coral live-tag" : ""}">${live ? "Live" : "Waiting"}</span>`;
+    const privacy = room.is_public === false ? `<span class="tag private-tag" title="Only the two debaters can see this room">${LOCK} Private</span>` : "";
+    const openLabel = isMember ? (finished ? "See result" : "Open room") : finished ? "See result" : live ? "Watch live" : "Join room";
     const seats = ["For", "Against"].map((side) => {
       const m = members.find((x) => x.side === side);
       return `<div class="seat ${m ? "filled" : ""} seat-${side.toLowerCase()}">${esc(m ? m.profiles?.username || "Debater" : "Open seat")}<br><small>${side}</small></div>`;
     }).join("");
     return `
       <div class="room" data-room="${esc(room.id)}" data-code="${esc(room.code)}">
-        <div class="room-top"><b>${esc(room.topic)}</b>${tag}</div>
+        <div class="room-top"><b>${esc(room.topic)}</b><span class="tag-group">${privacy}${tag}</span></div>
         <div class="seat-row">${seats}</div>
         <div class="room-top">
-          <span class="muted">Code: ${esc(room.code)}${isHost ? " · you're the host" : ""}</span>
+          <span class="muted">${isMember || !live ? `Code: ${esc(room.code)}` : "Spectators welcome"}${isHost ? " · you're the host" : ""}</span>
           <span class="actions">
             ${isHost ? '<button class="btn small ghost danger" type="button" data-delete>Delete</button>' : ""}
-            <button class="btn small" type="button" data-open>${finished ? "See result" : isMember ? "Open room" : "Join room"}</button>
+            <button class="btn small ${!isMember && live ? "primary" : ""}" type="button" data-open data-watch="${!isMember && (live || finished) ? "1" : ""}">${openLabel}</button>
           </span>
         </div>
       </div>`;
@@ -145,7 +155,9 @@
 
   function bindCards(container) {
     container.querySelectorAll("[data-room]").forEach((card) => {
-      card.querySelector("[data-open]").onclick = () => joinRoom(card.dataset.code);
+      const open = card.querySelector("[data-open]");
+      // Debaters (and anyone looking at a finished room) open it directly; a free seat in a waiting room means joining
+      open.onclick = () => (open.dataset.watch ? openRoom(card.dataset.room, true) : joinRoom(card.dataset.code));
       armDelete(card.querySelector("[data-delete]"), () => deleteRoom(card.dataset.room));
     });
   }
@@ -155,6 +167,7 @@
       .from("debate_rooms")
       .select(LIST_FIELDS)
       .eq("status", "open")
+      .eq("is_public", true)
       .order("created_at", { ascending: false })
       .limit(20);
     if (error) {
@@ -189,7 +202,27 @@
     bindCards(myRooms);
   }
 
-  const refreshLists = () => Promise.all([loadOpenRooms(), loadMyRooms()]);
+  // Public debates happening right now, for spectators
+  async function loadLiveRooms() {
+    if (!liveList) return;
+    const { data, error } = await sb
+      .from("debate_rooms")
+      .select(LIST_FIELDS)
+      .eq("status", "live")
+      .eq("is_public", true)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (error) {
+      liveList.innerHTML = '<div class="empty">Live debates could not be loaded. Please refresh the page.</div>';
+      return;
+    }
+    liveList.innerHTML = data.length
+      ? data.map(roomCard).join("")
+      : '<div class="empty">No public debates are live right now. Start one and let people watch.</div>';
+    bindCards(liveList);
+  }
+
+  const refreshLists = () => Promise.all([loadLiveRooms(), loadOpenRooms(), loadMyRooms()]);
 
   // ---------- CREATE / JOIN ----------
   async function createRoom() {
@@ -210,6 +243,7 @@
         topic,
         timer_duration: Number($("roomTimer").value) || 180,
         rounds: Number($("roomRounds").value) || 3,
+        is_public: $("roomPublic") ? $("roomPublic").checked : true,
       };
       let room = null;
       for (let i = 0; i < 3 && !room; i++) {
@@ -266,12 +300,16 @@
       return;
     }
     if (!data) {
-      closeView();
+      if (current?.id === id || scroll) {
+        closeView();
+        showNotice("This debate is private or no longer exists.");
+      }
       return;
     }
     const isNew = current?.id !== id;
     current = data;
-    store.set("lastRoom", id);
+    store.set("lastRoom", amMember(data) ? id : null); // spectators aren't brought back here automatically
+    if (isNew) watchers = 0;
     if (isNew) {
       alarmTurn = secondsLeft(data) <= 0 ? data.turn : null; // don't beep for a turn that ended before you arrived
       subscribe(id);
@@ -287,8 +325,12 @@
     const previousTurn = current.turn;
     const wasFinished = current.status === "closed";
     STATE_FIELDS.forEach((k) => { if (k in state) current[k] = state[k]; });
+    if (current.is_public === false && !amMember(current)) {
+      roomMadePrivate();
+      return;
+    }
     if (!wasFinished && current.status === "closed") {
-      beep(3);
+      if (amMember(current)) beep(3);
       toast("The debate is over. Here's the result.");
     } else if (current.debate_started && current.turn !== previousTurn) {
       const speaker = memberOnSide(current, sideForTurn(current.turn));
@@ -432,7 +474,7 @@
 
     let composer = "";
     if (stage.key === "finished") composer = "";
-    else if (!isMember) composer = '<div class="notice">Only the two debaters can post in this room.</div>';
+    else if (!isMember) composer = `<div class="notice spectator-note">${EYE} <span>You're watching as a spectator. Only the two debaters can post. ${user ? "" : `<a class="text-link" href="${signInUrl()}">Sign in</a> to start your own 1v1.`}</span></div>`;
     else if (stage.key === "waiting") composer = `<div class="notice">Share the code <b>${esc(r.code)}</b> with your opponent. The debate starts when both seats are filled.</div>`;
     else if (stage.key === "ready") composer = `<div class="notice">${isHost ? "Both debaters are here. Press <b>Start debate</b> when you're ready. For speaks first." : "Both debaters are here. Waiting for the host to start. For speaks first."}</div>`;
     else if (!myTurn) composer = `<div class="notice">Waiting for ${esc(nameOf(speaker))} to make their case…</div>`;
@@ -440,14 +482,27 @@
       <div class="field"><label for="roomMessage">Your argument</label><textarea id="roomMessage" maxlength="4000" placeholder="Make your point… (Ctrl + Enter to send)" ${canPost ? "" : "disabled"}></textarea></div>
       <button class="btn primary" type="button" id="sendRoomMessage" ${canPost ? "" : "disabled"}>${r.timer_started_at ? "Send argument" : "Clock paused"}</button>`;
 
+    const isPublic = r.is_public !== false;
+    const watching = isPublic
+      ? `<span class="watch-count" title="People watching this room right now">${EYE} <span id="watchNumber">${watchers}</span> watching</span>`
+      : `<span class="watch-count">${LOCK} Private · only you two can see it</span>`;
+    const visibility = isHost && stage.key !== "finished"
+      ? `<button class="btn small visibility-toggle ${isPublic ? "is-public" : ""}" type="button" id="visibilityToggle" role="switch" aria-checked="${isPublic}" title="${isPublic ? "Anyone can watch. Click to make it private." : "Only you two can see it. Click to let others watch."}">
+           <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>${isPublic ? "Public" : "Private"}
+         </button>`
+      : "";
+    const share = isPublic ? '<button class="btn small ghost" type="button" id="copyWatchLink">Copy watch link</button>' : "";
+
     activeRoom.innerHTML = `
       <div class="room-top room-head">
         <div>
-          <span class="tag ${stage.tagClass}">${stage.tag}</span>
+          <span class="tag-group"><span class="tag ${stage.tagClass}">${stage.tag}</span>${isMember ? "" : '<span class="tag">SPECTATING</span>'}</span>
           <h2 style="margin:10px 0">${esc(r.topic)}</h2>
-          <p class="muted">Invite code: <b class="room-code">${esc(r.code)}</b> · ${members.length}/2 debaters${isHost ? " · you're the host" : ""}</p>
+          <p class="muted room-meta">${isMember ? `Invite code: <b class="room-code">${esc(r.code)}</b> · ` : ""}${members.length}/2 debaters${isHost ? " · you're the host" : ""} · ${watching}</p>
         </div>
         <div class="actions">
+          ${visibility}
+          ${share}
           ${isHost ? '<button class="btn small ghost danger" type="button" id="deleteRoom">Delete room</button>' : ""}
           <button class="btn small ghost" type="button" id="closeRoom">Close</button>
         </div>
@@ -474,6 +529,8 @@
     if ($("setTurn")) $("setTurn").onchange = (e) => turnAction("set", Number(e.target.value), null);
     if ($("setRounds")) $("setRounds").onchange = (e) => turnAction("set", null, Number(e.target.value));
     if (isHost) armDelete($("deleteRoom"), () => deleteRoom(r.id));
+    if ($("visibilityToggle")) $("visibilityToggle").onclick = () => setVisibility(!isPublic);
+    if ($("copyWatchLink")) $("copyWatchLink").onclick = copyWatchLink;
     startTick();
   }
 
@@ -503,11 +560,12 @@
           send.disabled = true;
           $("roomMessage").disabled = true;
         }
+        const debater = amMember(r);
         if (alarmTurn !== r.turn) {
           alarmTurn = r.turn;
-          beep(r.turn + 1 >= 2 * r.rounds ? 3 : 1);
+          if (debater) beep(r.turn + 1 >= 2 * r.rounds ? 3 : 1);
         }
-        if (!advancing) {
+        if (debater && !advancing) {
           advancing = true;
           sb.rpc("room_turn", { p_room: r.id, p_action: "advance" }).then(({ data, error }) => {
             if (!error && data && data.turn !== current?.turn) applyState(data);
@@ -549,6 +607,46 @@
     await openRoom(current.id);
   }
 
+  // Host only: public rooms can be watched by anyone, private rooms only by the two debaters
+  async function setVisibility(makePublic) {
+    const button = $("visibilityToggle");
+    if (button) button.disabled = true;
+    // Tell anyone watching before the room disappears from their view
+    if (!makePublic && channel) channel.send({ type: "broadcast", event: "room_private", payload: {} });
+    const { error } = await sb.rpc("set_room_visibility", { p_room: current.id, p_public: makePublic });
+    if (error) {
+      toast(errText(error), true);
+      renderRoom();
+      return;
+    }
+    current.is_public = makePublic;
+    toast(makePublic ? "Your debate is public. Anyone can watch it live." : "Your debate is private. Only you two can see it.");
+    renderRoom();
+    refreshLists();
+  }
+
+  async function copyWatchLink() {
+    const link = watchLink(current.id);
+    try {
+      await navigator.clipboard.writeText(link);
+      toast("Watch link copied. Share it so people can spectate.");
+    } catch {
+      window.prompt("Copy this link to share the debate:", link);
+    }
+  }
+
+  function showNotice(html) {
+    activeRoom.innerHTML = `<div class="notice">${html} <a class="text-link" href="arena.html">See live debates</a>.</div>`;
+    activeRoom.classList.remove("hidden");
+  }
+
+  function roomMadePrivate() {
+    if (!current || amMember(current)) return;
+    closeView();
+    showNotice("The host made this debate private, so it can't be watched any more.");
+    refreshLists();
+  }
+
   async function deleteRoom(id) {
     if (current?.id === id && channel) channel.send({ type: "broadcast", event: "room_deleted", payload: {} });
     const { data, error } = await sb.from("debate_rooms").delete().eq("id", id).select("id");
@@ -583,8 +681,9 @@
   function subscribe(id) {
     if (channel) sb.removeChannel(channel);
     const reload = () => current?.id === id && openRoom(id);
-    channel = sb
-      .channel("room-" + id)
+    const presenceKey = user?.id || "guest-" + Math.random().toString(36).slice(2, 10);
+    const ch = sb
+      .channel("room-" + id, { config: { presence: { key: presenceKey } } })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "room_messages", filter: "room_id=eq." + id }, reload)
       .on("postgres_changes", { event: "*", schema: "public", table: "room_members", filter: "room_id=eq." + id }, reload)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "debate_rooms", filter: "id=eq." + id }, (payload) => {
@@ -594,7 +693,19 @@
         if (payload.old?.id === id) roomDeleted();
       })
       .on("broadcast", { event: "room_deleted" }, roomDeleted)
-      .subscribe();
+      .on("broadcast", { event: "room_private" }, roomMadePrivate)
+      .on("presence", { event: "sync" }, () => {
+        if (current?.id !== id || channel !== ch) return;
+        const debaters = new Set((current.room_members || []).map((m) => m.user_id));
+        watchers = Object.keys(ch.presenceState()).filter((key) => !debaters.has(key)).length;
+        // Update just the number, so a debater's half-typed argument and cursor are left alone
+        const number = $("watchNumber");
+        if (number) number.textContent = watchers;
+      });
+    channel = ch;
+    ch.subscribe((status) => {
+      if (status === "SUBSCRIBED" && channel === ch) ch.track({ role: amMember(current) ? "debater" : "spectator" });
+    });
   }
 
   // ---------- START ----------
@@ -604,8 +715,11 @@
 
   await syncClock();
   refreshLists();
-  setInterval(loadOpenRooms, 20000);
+  setInterval(() => { loadLiveRooms(); loadOpenRooms(); }, 20000);
 
+  // arena.html?watch=<room id> opens a debate to spectate (this is the link "Copy watch link" shares)
+  const watchId = new URLSearchParams(location.search).get("watch");
   const lastRoom = store.get("lastRoom", null);
-  if (user && lastRoom) openRoom(lastRoom);
+  if (watchId) openRoom(watchId, true);
+  else if (user && lastRoom) openRoom(lastRoom);
 })();

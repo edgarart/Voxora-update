@@ -49,14 +49,35 @@
     return p?.full_name || p?.username || "Voxora member";
   }
 
-  // Profile photo, or the default picture if there isn't one (or it fails to load)
-  function avatarHTML(profile, className = "avatar") {
+  // Put a member's photo (or the default picture) into an <img> that's already in the page
+  function setAvatar(img, profile) {
+    if (!img) return;
     const p = tidy(profile);
-    const src = p?.avatar_url || DEFAULT_AVATAR;
-    return `<img class="${className} avatar-photo" src="${esc(src)}" alt="${esc(displayName(p))}'s profile photo" onerror="this.onerror=null;this.src='${DEFAULT_AVATAR}'">`;
+    img.onerror = () => { img.onerror = null; img.src = DEFAULT_AVATAR; };
+    img.src = p?.avatar_url || DEFAULT_AVATAR;
+    img.alt = `${displayName(p)}'s profile photo`;
   }
 
-  // A small message bar at the top of the page (used instead of pop-ups)
+  // Copy a <template> from the page. Fill its parts by data-f name: fill(el, { title: "…" })
+  function fromTemplate(id) {
+    return document.getElementById(id).content.firstElementChild.cloneNode(true);
+  }
+  function fill(root, values) {
+    Object.entries(values).forEach(([key, value]) => {
+      root.querySelectorAll(`[data-f="${key}"]`).forEach((el) => { el.textContent = value ?? ""; });
+    });
+    return root;
+  }
+
+  // Show exactly one of several page sections (by id); hide the rest
+  function showOnly(ids, visible) {
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.hidden = id !== visible;
+    });
+  }
+
+  // The message bar at the top of each page (written in the page's HTML as #liveMessage)
   function toast(html, isError = false) {
     let bar = document.getElementById("liveMessage");
     if (!bar) {
@@ -99,7 +120,7 @@
 
   const ready = loadUser();
 
-  window.VoxoraApp = { ready, store, esc, clean, tidy, displayName, avatarHTML, toast, signInUrl, DEFAULT_AVATAR };
+  window.VoxoraApp = { ready, store, esc, clean, tidy, displayName, setAvatar, fromTemplate, fill, showOnly, toast, signInUrl, DEFAULT_AVATAR };
 
   function setupShell({ user, profile }) {
     // Theme
@@ -130,15 +151,14 @@
     }
     if (topProfile) {
       topProfile.hidden = !user;
-      if (user) topProfile.innerHTML = avatarHTML(profile);
+      if (user) setAvatar(document.getElementById("topPhoto"), profile);
     }
 
-    // Phone "More" menu: copies the nav links hidden on small screens into a pop-up sheet
+    // Phone "More" menu (its links are written in each page's HTML)
     const sidebar = document.querySelector(".sidebar");
     const moreBtn = document.querySelector(".nav-more");
     const sheet = document.getElementById("moreSheet");
-    if (sidebar && moreBtn && sheet && !sheet.childElementCount) {
-      document.querySelectorAll(".nav a.m-hide").forEach((a) => sheet.appendChild(a.cloneNode(true)));
+    if (sidebar && moreBtn && sheet) {
       const setOpen = (open) => {
         sidebar.classList.toggle("more-open", open);
         moreBtn.setAttribute("aria-expanded", String(open));
@@ -148,18 +168,19 @@
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
     }
 
-    // Sidebar bottom
-    const mini = document.querySelector(".profile-mini");
+    // Sidebar account box: "Sign in" or your photo and name (layout is in each page's HTML)
+    const mini = document.getElementById("miniProfile");
     if (mini) {
-      if (user) {
-        mini.href = "profile.html";
-        mini.innerHTML = `${avatarHTML(profile)}<span class="mini-text"><b>${esc(displayName(profile))}</b><small>${profile?.username ? "@" + esc(profile.username) : "View your profile"}</small></span>`;
-        mini.classList.remove("signed-out");
-      } else {
-        mini.href = signInUrl();
-        mini.innerHTML = `<div class="avatar" aria-hidden="true">→</div><span class="mini-text"><b>Sign in</b><small>or create an account</small></span>`;
-        mini.classList.add("signed-out");
-      }
+      mini.href = user ? "profile.html" : signInUrl();
+      mini.classList.toggle("signed-out", !user);
+      document.getElementById("miniIcon").hidden = !!user;
+      const photo = document.getElementById("miniPhoto");
+      photo.hidden = !user;
+      if (user) setAvatar(photo, profile);
+      document.getElementById("miniName").textContent = user ? displayName(profile) : "Sign in";
+      document.getElementById("miniSub").textContent = user
+        ? (profile?.username ? "@" + profile.username : "View your profile")
+        : "or create an account";
     }
   }
 

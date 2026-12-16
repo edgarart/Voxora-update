@@ -5,5 +5,5 @@ window.VOXORA_CONFIG = {
   supabaseAnonKey: "sb_publishable_cGNR8HhZ8x2hwWSJ6LBGpA_Qseo4i0-",
   aiFunctionUrl: "https://eqqvxcbxylzyaicauuhw.supabase.co/functions/v1/voxora-ai",
   contactEmail: "voxorake@gmail.com",
-  instagramUrl: "https://www.instagram.com/voxorake/"
+  instagramUrl: "https://www.instagram.com/voxorake/",
 };

@@ -1849,3 +1849,240 @@ a.card:hover {
   .timer-side { justify-items: start; width: 100%; }
   .score-grid { grid-template-columns: 1fr; }
 }
+
+/* ────────────────────────────────────────────────────────────
+   SPECTATING, PUBLIC / PRIVATE ROOMS
+   ──────────────────────────────────────────────────────────── */
+
+.tag-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.tag .ico,
+.watch-count .ico,
+.spectator-note .ico {
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+  flex: none;
+}
+
+.private-tag {
+  color: var(--muted);
+}
+
+/* A small pulsing dot on anything that's live */
+.live-tag::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  margin-right: 6px;
+  animation: live-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes live-pulse {
+  50% { opacity: 0.3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-tag::before { animation: none; }
+}
+
+.room-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.watch-count {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.spectator-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* Host's public / private switch */
+.visibility-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.switch-track {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: 100px;
+  background: var(--line);
+  transition: background 0.2s;
+  flex: none;
+}
+
+.switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: transform 0.2s;
+}
+
+.visibility-toggle.is-public .switch-track {
+  background: var(--accent);
+}
+
+.visibility-toggle.is-public .switch-knob {
+  transform: translateX(13px);
+  background: #fff;
+}
+
+/* "Let others watch" checkbox on the create form */
+.check-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 4px 0 16px;
+  cursor: pointer;
+}
+
+.check-row input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+  flex: none;
+}
+
+.check-row span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+}
+
+.check-row small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ────────────────────────────────────────────────────────────
+   PROFILE: 1v1 RECORD & POSTED DEBATES
+   ──────────────────────────────────────────────────────────── */
+
+.record-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.record-stat {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--panel2);
+}
+
+.record-stat.streak {
+  border-color: color-mix(in srgb, var(--accent2) 45%, var(--line));
+  background: color-mix(in srgb, var(--accent2) 8%, var(--panel2));
+}
+
+.record-stat .stat {
+  margin: 4px 0 0;
+}
+
+.recent-form {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  align-items: center;
+}
+
+.form-pip {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 11px var(--font-body);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.form-pip.w {
+  color: var(--good);
+  border-color: color-mix(in srgb, var(--good) 45%, transparent);
+}
+
+.form-pip.l {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+.posted-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.posted-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--panel2);
+}
+
+.posted-item b {
+  display: block;
+}
+
+.posted-item small {
+  color: var(--muted);
+}
+
+@media (max-width: 620px) {
+  .record-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+#debateRecord .card {
+  margin-top: 16px;
+}
+
+#debateRecord h2 {
+  margin: 0;
+}
+
+a.posted-item {
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.2s;
+}
+
+a.posted-item:hover {
+  border-color: var(--accent);
+}

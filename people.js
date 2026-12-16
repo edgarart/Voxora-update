@@ -86,6 +86,89 @@
     $("closeList")?.addEventListener("click", () => $("peopleList").classList.add("hidden"));
   }
 
+  // ---------- 1v1 RECORD & POSTED DEBATES ----------
+  // games: finished 1v1 debates, oldest first, each { outcome: "W" | "L" | "D" }. A loss or a draw ends a streak.
+  function computeRecord(games) {
+    let wins = 0, losses = 0, draws = 0, run = 0, best = 0;
+    games.forEach((g) => {
+      if (g.outcome === "W") {
+        wins++;
+        run++;
+        best = Math.max(best, run);
+      } else {
+        if (g.outcome === "L") losses++;
+        else draws++;
+        run = 0;
+      }
+    });
+    const played = games.length;
+    return { wins, losses, draws, played, current: run, best, rate: played ? Math.round((wins / played) * 100) : 0, recent: games.slice(-10) };
+  }
+
+  const shortDate = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+  function recordHTML(rec, isMe) {
+    if (!rec.played) {
+      return `<p class="muted">${isMe ? "You haven't finished a 1v1 debate yet." : "No finished 1v1 debates yet."} <a class="text-link" href="arena.html">${isMe ? "Enter the 1v1 Arena →" : "Watch live debates →"}</a></p>`;
+    }
+    const outcomeName = { W: "Win", L: "Loss", D: "Draw" };
+    const pips = rec.recent
+      .map((g) => `<span class="form-pip ${g.outcome.toLowerCase()}" title="${outcomeName[g.outcome]}${g.topic ? ": " + esc(g.topic) : ""}">${g.outcome}</span>`)
+      .join("");
+    return `
+      <div class="record-grid">
+        <div class="record-stat streak"><div class="stat-label">Current win streak</div><div class="stat">${rec.current}</div></div>
+        <div class="record-stat"><div class="stat-label">Best streak</div><div class="stat">${rec.best}</div></div>
+        <div class="record-stat"><div class="stat-label">Record (W–L–D)</div><div class="stat">${rec.wins}–${rec.losses}–${rec.draws}</div></div>
+        <div class="record-stat"><div class="stat-label">Win rate</div><div class="stat">${rec.rate}%</div></div>
+      </div>
+      <div class="recent-form" aria-label="Last ${rec.recent.length} results, oldest first"><span class="muted small-note">Last ${plural(rec.recent.length, "debate")}:</span>${pips}</div>`;
+  }
+
+  function postedHTML(rows, isMe) {
+    if (!rows.length) {
+      return `<p class="muted">${isMe ? 'You haven\'t posted a debate yet. <a class="text-link" href="create.html">Start a debate →</a>' : "No debates posted yet."}</p>`;
+    }
+    return `<div class="posted-list">${rows.map((d) => `
+      <a class="posted-item" href="debates.html">
+        <span><b>${esc(d.title)}</b><small>${esc(d.side_a || "Agree")} vs ${esc(d.side_b || "Disagree")} · ${shortDate(d.created_at)}</small></span>
+        ${d.category ? `<span class="tag purple">${esc(String(d.category).replace(/^./, (c) => c.toUpperCase()))}</span>` : ""}
+      </a>`).join("")}</div>`;
+  }
+
+  // Fills <div id="debateRecord"> on your profile and on member profiles
+  async function loadDebateRecord(userId, isMe) {
+    const box = $("debateRecord");
+    if (!box) return;
+    box.innerHTML = `
+      <section class="card"><div class="room-top"><h2>1v1 Arena record</h2><span class="tag coral">WIN STREAK</span></div><div id="recordBody"><p class="muted">Loading...</p></div></section>
+      <section class="card"><div class="room-top"><h2>${isMe ? "Debates you've posted" : "Debates posted"}</h2><span class="tag" id="postedCount"></span></div><div id="postedBody"><p class="muted">Loading...</p></div></section>`;
+
+    const [stats, posted] = await Promise.all([
+      sb.rpc("debater_stats", { p_user: userId }),
+      sb.from("debates")
+        .select("id, title, category, side_a, side_b, created_at", { count: "exact" })
+        .eq("author_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(20),
+    ]);
+
+    if (!$("recordBody")) return; // the page changed while loading
+    $("recordBody").innerHTML = stats.error
+      ? '<p class="muted">1v1 stats aren\'t available yet.</p>'
+      : recordHTML(computeRecord(stats.data || []), isMe);
+
+    if (posted.error) {
+      $("postedBody").innerHTML = '<p class="muted">Debates could not be loaded. Please refresh the page.</p>';
+      return;
+    }
+    const total = posted.count ?? posted.data.length;
+    $("postedCount").textContent = plural(total, "debate");
+    $("postedBody").innerHTML = postedHTML(posted.data, isMe)
+      + (total > posted.data.length ? `<p class="muted small-note">Showing the latest ${posted.data.length}.</p>` : "");
+  }
+
   // =================================================================
   // YOUR PROFILE (profile.html)
   // =================================================================
@@ -95,7 +178,7 @@
         <div class="card signin-prompt">
           <span class="tag purple">YOUR PROFILE</span>
           <h2>Sign in to see your profile</h2>
-          <p>Your profile shows your photo, bio, followers and the people you follow.</p>
+          <p>Your profile shows your photo, bio, followers, the debates you've posted and your 1v1 win streak.</p>
           <div class="actions"><a class="btn primary" href="${signInUrl()}">Sign in</a><a class="btn" href="signin.html?mode=signup">Create an account</a></div>
         </div>`;
       return;
@@ -131,9 +214,11 @@
             <div class="actions"><button class="btn primary" type="submit" id="saveButton">Save profile</button><button class="btn ghost" type="button" id="cancelEdit">Cancel</button></div>
             <p class="muted small-note" id="editMessage" role="status"></p>
           </form>
-        </section>`;
+        </section>
+        <div id="debateRecord"></div>`;
       setupLists(user.id);
       bind();
+      loadDebateRecord(user.id, true);
     }
 
     function bind() {
@@ -253,8 +338,9 @@
       ? `<button class="btn ${following ? "" : "primary"} follow-toggle" type="button" id="followButton" aria-pressed="${following}">${following ? "Following ✓" : "Follow"}</button>`
       : `<a class="btn primary" href="${signInUrl()}">Sign in to follow</a>`;
 
-    content.innerHTML = profileHeader(p, counts, action + '<a class="btn ghost" href="accounts.html">← All people</a>');
+    content.innerHTML = profileHeader(p, counts, action + '<a class="btn ghost" href="accounts.html">← All people</a>') + '<div id="debateRecord"></div>';
     setupLists(p.id);
+    loadDebateRecord(p.id, false);
 
     const button = $("followButton");
     if (!button) return;

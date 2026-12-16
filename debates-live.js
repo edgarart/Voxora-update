@@ -1,22 +1,18 @@
 // Voxora · debates-live.js
-// Makes the debate buttons work for real, using your Supabase database.
+// Fills in the debate pages from your Supabase database.
 // Used on: index.html, debates.html, trending.html, saved.html, create.html
+// The layout of a debate card is written in each page's HTML (<template id="debateCardTpl">);
+// this file only copies that card and fills in the words and numbers.
 //
 // Votes     → saved in the "debate_votes" table (one vote per member, can be changed)
-// Discuss   → opens a real comment box, saved in the "comments" table
+// Discuss   → comments, saved in the "comments" table
 // Save      → remembered in this browser (your personal reading list)
 // Publish   → create.html saves new debates in the "debates" table
 
 (async () => {
-  const cfg = window.VOXORA_CONFIG || {};
   const page = document.body.dataset.page || "home";
-
-  // ---------- SMALL HELPERS ----------
-  const store = {
-    get(k, d) { try { return JSON.parse(localStorage.getItem("voxora_" + k)) ?? d; } catch { return d; } },
-    set(k, v) { try { localStorage.setItem("voxora_" + k, JSON.stringify(v)); } catch {} },
-  };
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const { sb, user } = await window.VoxoraApp.ready;
+  const { store, esc, toast, signInUrl, fromTemplate, fill, showOnly } = window.VoxoraApp;
   const $ = (id) => document.getElementById(id);
 
   // Categories: saved in lowercase in the database, shown with nice names
@@ -29,47 +25,54 @@
   const categoryKey = (name) =>
     Object.keys(CATEGORY_NAMES).find((k) => CATEGORY_NAMES[k] === name) || String(name || "").toLowerCase();
 
-  // ---------- CONNECT TO SUPABASE ----------
-  let sb = null;
-  let user = null;
-  const configured =
-    window.supabase?.createClient &&
-    cfg.supabaseUrl?.startsWith("https://") &&
-    cfg.supabaseAnonKey &&
-    !cfg.supabaseAnonKey.includes("YOUR_");
-  if (configured) sb = window.voxoraSb || window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+  const signInMessage = () => `<a href="${signInUrl()}">Sign in or create an account</a> to do that.`;
+  const STATES = ["debatesLoading", "debatesEmpty", "debatesNoMatch", "debatesError", "debatesOffline"];
 
-  // The sidebar, top bar, theme and footer are handled by app.js
-  function hydrateShell() {}
-
-  // A message bar at the top of the page (instead of pop-up alerts)
-  function showMessage(text, isError = false) {
-    let bar = $("liveMessage");
-    if (!bar) {
-      bar = document.createElement("div");
-      bar.id = "liveMessage";
-      bar.className = "notice live-message";
-      bar.setAttribute("role", "status");
-      bar.setAttribute("aria-live", "polite");
-      $("pageContent")?.prepend(bar);
-    }
-    bar.innerHTML = text;
-    bar.classList.toggle("is-error", isError);
-    bar.hidden = false;
-    clearTimeout(showMessage.timer);
-    showMessage.timer = setTimeout(() => { bar.hidden = true; }, 6000);
+  // ---------- CREATE PAGE ----------
+  if (page === "create") {
+    const form = $("createDebateForm");
+    form?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!sb) return toast("Add your Supabase URL and key to config.js first.", true);
+      if (!user) return toast(signInMessage(), true);
+      const submit = form.querySelector('[type="submit"]');
+      const label = submit.textContent;
+      submit.disabled = true;
+      submit.textContent = "Publishing...";
+      const { error } = await sb.from("debates").insert({
+        author_id: user.id,
+        title: $("debateTitle").value.trim(),
+        description: $("debateDescription").value.trim(),
+        category: categoryKey($("debateCategory").value),
+        side_a: $("sideA").value.trim() || "Agree",
+        side_b: $("sideB").value.trim() || "Disagree",
+      });
+      submit.disabled = false;
+      submit.textContent = label;
+      if (error) {
+        console.error("Publish error:", error);
+        toast("Your debate could not be published: " + esc(error.message), true);
+        return;
+      }
+      location.href = "debates.html";
+    });
+    return;
   }
 
-  const signInLink = () =>
-    `Please <a href="signin.html?next=${encodeURIComponent(location.pathname.split("/").pop() || "index.html")}">sign in or create an account</a> first.`;
+  // ---------- LIST PAGES ----------
+  const listEl = $({ trending: "trendingList", saved: "savedList", home: "homeDebates" }[page] || "debateList");
+  if (!listEl) return;
 
-  // ---------- LOAD DEBATES ----------
+  if (!sb) {
+    showOnly(STATES, "debatesOffline");
+    return;
+  }
+
   let allDebates = [];
   let myVotes = {}; // debate id → "a" or "b"
+  let activeCat = "All";
 
   async function loadDebates() {
-    if (!sb) return [];
-
     const { data: rows, error } = await sb
       .from("debates")
       .select("id, title, description, category, side_a, side_b, created_at, author_id")
@@ -104,7 +107,7 @@
     }
 
     return rows.map((d, i) => ({
-      id: d.id,
+      id: String(d.id),
       title: d.title,
       description: d.description,
       category: categoryName(d.category),
@@ -117,85 +120,85 @@
     }));
   }
 
-  // ---------- DRAW A DEBATE CARD (same look as before) ----------
+  // Trending: votes + comments (worth double) with a boost for new debates
   function score(d) {
     const age = Math.max(0, (Date.now() - d.created) / 3600000);
     return (d.votesA + d.votesB + d.comments * 2) * (1 + Math.exp(-age / 72));
   }
 
-  function card(d) {
+  // Copy the card from the page's template and fill it in
+  function makeCard(d) {
+    const card = fromTemplate("debateCardTpl");
     const total = d.votesA + d.votesB;
     const pct = total ? Math.round((d.votesA / total) * 100) : 50;
     const saved = store.get("saved", []).includes(d.id);
     const mine = myVotes[d.id];
-    return `<article class="card debate-card" data-debate="${esc(d.id)}">
-      <div class="debate-meta"><span class="tag purple">${esc(d.category)}</span><span>${total} votes</span><span>${d.comments} comments</span></div>
-      <h3>${esc(d.title)}</h3>
-      <p>${esc(d.description || "Make your case and hear the other side.")}</p>
-      <div class="bar"><span style="width:${pct}%"></span><span style="width:${100 - pct}%"></span></div>
-      <div class="debate-meta"><span>${esc(d.a)} · ${d.votesA}</span><span>${esc(d.b)} · ${d.votesB}</span></div>
-      <div class="vote-row">
-        <button class="vote ${mine === "a" ? "chosen" : ""}" data-vote="a" aria-pressed="${mine === "a"}">${esc(d.a)}</button>
-        <button class="vote ${mine === "b" ? "chosen" : ""}" data-vote="b" aria-pressed="${mine === "b"}">${esc(d.b)}</button>
-      </div>
-      <div class="actions" style="justify-content:space-between">
-        <span class="muted" style="font-size:11px">${new Date(d.created).toLocaleDateString()}</span>
-        <button class="btn ghost small" data-comment aria-expanded="false">Discuss (${d.comments})</button>
-        <button class="btn ghost small" data-save aria-pressed="${saved}">${saved ? "♥ Saved" : "♡ Save"}</button>
-      </div>
-      <div class="comments-box hidden">
-        <div class="comment-list"></div>
-        <div class="field"><label for="c-${esc(d.id)}">Your comment</label><textarea id="c-${esc(d.id)}" maxlength="1000" placeholder="Add a thoughtful comment..."></textarea></div>
-        <button class="btn primary small" data-post>Post comment</button>
-      </div>
-    </article>`;
+
+    card.dataset.debate = d.id;
+    fill(card, {
+      category: d.category,
+      total,
+      comments: d.comments,
+      title: d.title,
+      description: d.description || "Make your case and hear the other side.",
+      sideA: d.a,
+      sideB: d.b,
+      votesA: d.votesA,
+      votesB: d.votesB,
+      date: new Date(d.created).toLocaleDateString(),
+    });
+    card.querySelector(".bar-a").style.width = pct + "%";
+    card.querySelector(".bar-b").style.width = 100 - pct + "%";
+    card.querySelectorAll("[data-vote]").forEach((b) => {
+      const chosen = b.dataset.vote === mine;
+      b.classList.toggle("chosen", chosen);
+      b.setAttribute("aria-pressed", String(chosen));
+    });
+    const save = card.querySelector("[data-save]");
+    save.textContent = saved ? "♥ Saved" : "♡ Save";
+    save.setAttribute("aria-pressed", String(saved));
+    const textarea = card.querySelector("textarea");
+    textarea.id = "c-" + d.id;
+    card.querySelector(".comments-box label").htmlFor = textarea.id;
+    return card;
   }
 
-  // ---------- SHOW THE RIGHT LIST FOR THIS PAGE ----------
   function render() {
-    const targetId = { trending: "trendingList", saved: "savedList", home: "homeDebates" }[page] || "debateList";
-    const el = $(targetId);
-    if (!el) return;
-
-    if (!sb) {
-      el.innerHTML = '<div class="empty">Debates can\'t load yet: add your Supabase URL and key to config.js.</div>';
-      return;
-    }
-
     let ds = [...allDebates];
     const q = ($("debateSearch")?.value || "").toLowerCase();
-    const cat = window.activeCat || "All";
     if (page === "saved") ds = ds.filter((d) => store.get("saved", []).includes(d.id));
     if (page === "trending") ds.sort((a, b) => score(b) - score(a));
     if (page === "home") ds = ds.slice(0, 4);
+    const before = ds.length;
     if (q) ds = ds.filter((d) => (d.title + " " + (d.description || "") + " " + d.category).toLowerCase().includes(q));
-    if (cat !== "All") ds = ds.filter((d) => d.category === cat);
+    if (activeCat !== "All") ds = ds.filter((d) => d.category === activeCat);
 
-    el.innerHTML = ds.length
-      ? ds.map(card).join("")
-      : `<div class="empty">${page === "saved" ? "Nothing saved yet. Tap ♡ Save on any debate." : 'No debates yet. <a href="create.html" style="color:var(--accent)">Start the first one</a>.'}</div>`;
+    listEl.replaceChildren(...ds.map(makeCard));
+    showOnly(STATES, ds.length ? null : before ? "debatesNoMatch" : "debatesEmpty");
   }
 
   function setupFilters() {
     const filters = $("categoryFilters");
-    if (!filters) return;
+    if (!filters || !$("chipTpl")) return;
     const cats = ["All", ...new Set(allDebates.map((d) => d.category))];
-    filters.innerHTML = cats
-      .map((c) => `<button class="topic-chip ${c === (window.activeCat || "All") ? "selected" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`)
-      .join("");
-    filters.querySelectorAll("[data-cat]").forEach((b) => {
-      b.onclick = () => {
-        window.activeCat = b.dataset.cat;
-        filters.querySelectorAll("button").forEach((x) => x.classList.toggle("selected", x === b));
+    filters.replaceChildren(...cats.map((c) => {
+      const chip = fromTemplate("chipTpl");
+      chip.textContent = c;
+      chip.classList.toggle("selected", c === activeCat);
+      chip.onclick = () => {
+        activeCat = c;
+        filters.querySelectorAll(".topic-chip").forEach((x) => x.classList.toggle("selected", x === chip));
         render();
       };
-    });
+      return chip;
+    }));
   }
 
   // ---------- COMMENTS ----------
   async function loadComments(cardEl) {
     const list = cardEl.querySelector(".comment-list");
-    list.innerHTML = '<p class="muted">Loading comments...</p>';
+    const status = cardEl.querySelector(".comments-status");
+    status.textContent = "Loading comments...";
     const { data, error } = await sb
       .from("comments")
       .select("id, content, created_at, author_id")
@@ -203,7 +206,7 @@
       .order("created_at", { ascending: true })
       .limit(200);
     if (error) {
-      list.innerHTML = '<p class="muted">Comments could not be loaded.</p>';
+      status.textContent = "Comments could not be loaded.";
       return;
     }
     const authorIds = [...new Set(data.map((c) => c.author_id).filter(Boolean))];
@@ -213,9 +216,12 @@
       const name = (v) => { const t = String(v ?? "").trim(); return ["", "null", "nullable", "undefined"].includes(t.toLowerCase()) ? "" : t; };
       (profiles || []).forEach((p) => { names[p.id] = name(p.full_name) || name(p.username); });
     }
-    list.innerHTML = data.length
-      ? data.map((c) => `<div class="comment"><b>${esc(names[c.author_id] || "Debater")}</b><small>${new Date(c.created_at).toLocaleString()}</small><p>${esc(c.content)}</p></div>`).join("")
-      : '<p class="muted">No comments yet. Start the discussion.</p>';
+    list.replaceChildren(...data.map((c) => fill(fromTemplate("commentTpl"), {
+      name: names[c.author_id] || "Debater",
+      when: new Date(c.created_at).toLocaleString(),
+      text: c.content,
+    })));
+    status.textContent = data.length ? "" : "No comments yet. Start the discussion.";
   }
 
   // ---------- ONE CLICK HANDLER FOR EVERY BUTTON ON EVERY CARD ----------
@@ -224,7 +230,7 @@
     const cardEl = button?.closest("[data-debate]");
     if (!button || !cardEl) return;
     const id = cardEl.dataset.debate;
-    const debate = allDebates.find((d) => String(d.id) === id);
+    const debate = allDebates.find((d) => d.id === id);
 
     // SAVE (this browser only)
     if (button.hasAttribute("data-save")) {
@@ -246,7 +252,7 @@
     }
 
     if (!user) {
-      showMessage(signInLink(), true);
+      toast(signInMessage(), true);
       return;
     }
 
@@ -260,11 +266,10 @@
       );
       if (error) {
         console.error("Vote error:", error);
-        showMessage("Your vote could not be saved. Please try again.", true);
+        toast("Your vote could not be saved. Please try again.", true);
         cardEl.querySelectorAll("[data-vote]").forEach((b) => (b.disabled = false));
         return;
       }
-      // Update this debate's totals without reloading the page
       const previous = myVotes[id];
       if (debate && previous !== side) {
         if (previous === "a") debate.votesA--;
@@ -273,7 +278,7 @@
       }
       myVotes[id] = side;
       render();
-      showMessage(`Vote saved: ${esc(side === "a" ? debate?.a : debate?.b)}.`);
+      toast(`Vote saved: ${esc(side === "a" ? debate?.a : debate?.b)}.`);
       return;
     }
 
@@ -292,72 +297,22 @@
       button.textContent = "Post comment";
       if (error) {
         console.error("Comment error:", error);
-        showMessage("Your comment could not be posted. Please try again.", true);
+        toast("Your comment could not be posted. Please try again.", true);
         return;
       }
       input.value = "";
       if (debate) debate.comments++;
-      cardEl.querySelector("[data-comment]").textContent = `Discuss (${debate ? debate.comments : ""})`;
+      cardEl.querySelectorAll('[data-f="comments"]').forEach((el) => (el.textContent = debate ? debate.comments : ""));
       await loadComments(cardEl);
     }
   });
 
-  // ---------- CREATE PAGE ----------
-  function setupCreate() {
-    const form = $("createDebateForm");
-    if (!form) return;
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (!sb) {
-        showMessage("Add your Supabase URL and key to config.js first.", true);
-        return;
-      }
-      if (!user) {
-        showMessage(signInLink(), true);
-        return;
-      }
-      const submit = form.querySelector('[type="submit"]');
-      submit.disabled = true;
-      submit.textContent = "Publishing...";
-      const { error } = await sb.from("debates").insert({
-        author_id: user.id,
-        title: $("debateTitle").value.trim(),
-        description: $("debateDescription").value.trim(),
-        category: categoryKey($("debateCategory").value),
-        side_a: $("sideA").value.trim() || "Agree",
-        side_b: $("sideB").value.trim() || "Disagree",
-      });
-      submit.disabled = false;
-      submit.textContent = "Publish debate →";
-      if (error) {
-        console.error("Publish error:", error);
-        showMessage("Your debate could not be published: " + esc(error.message), true);
-        return;
-      }
-      location.href = "debates.html";
-    });
-  }
-
   // ---------- START ----------
-  if (sb) {
-    const { data } = await sb.auth.getSession();
-    user = data.session?.user || null;
-  }
-  hydrateShell();
-
-  if (page === "create") {
-    setupCreate();
-    return;
-  }
-
-  const listEl = $({ trending: "trendingList", saved: "savedList", home: "homeDebates" }[page] || "debateList");
-  if (listEl && sb) listEl.innerHTML = '<div class="empty">Loading debates...</div>';
-
   try {
     allDebates = await loadDebates();
   } catch (error) {
     console.error("Could not load debates:", error);
-    if (listEl) listEl.innerHTML = '<div class="empty">Debates could not be loaded. Check config.js and your Supabase tables.</div>';
+    showOnly(STATES, "debatesError");
     return;
   }
 
