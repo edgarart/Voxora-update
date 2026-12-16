@@ -719,6 +719,12 @@
 
   // arena.html?watch=<room id> opens a debate to spectate (this is the link "Copy watch link" shares)
   const watchId = new URLSearchParams(location.search).get("watch");
+  const topicParam = new URLSearchParams(location.search).get("topic");
+  if (topicParam && !watchId) {
+    $("roomTopic").value = topicParam.slice(0, 200);
+    $("roomTopic").focus();
+    toast("Motion filled in. Pick your side and format, then create the room.");
+  }
   const lastRoom = store.get("lastRoom", null);
   if (watchId) openRoom(watchId, true);
   else if (user && lastRoom) openRoom(lastRoom);

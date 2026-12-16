@@ -1,0 +1,934 @@
+/* Voxora · floor.css — the Reddit-style feed, right-hand rail and one-screen pages.
+   Loaded after styles.css on Home, Debates, Hall of Fame, Profile, Arena and About.
+   Uses the colour variables from styles.css, so the light theme works too. */
+
+/* ────────────────────────────────────────────────────────────
+   ONE SCREEN PER PAGE (big screens only; phones scroll normally)
+   ──────────────────────────────────────────────────────────── */
+@media (min-width: 1100px) and (min-height: 700px) {
+  body.one-screen .main {
+    height: 100vh;
+    box-sizing: border-box;
+    padding-top: 22px;
+    padding-bottom: 18px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  body.one-screen .topbar {
+    margin-bottom: 16px;
+    flex: none;
+  }
+  body.one-screen #pageContent {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  body.one-screen .footer {
+    display: none;
+  }
+  /* If something opens and needs more room, only that column scrolls */
+  body.one-screen .floor-col {
+    min-height: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+.floor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+  flex: 1;
+  min-height: 0;
+}
+
+.floor-main {
+  flex: 999 1 520px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.floor-rail {
+  flex: 1 1 280px;
+  max-width: 330px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (min-width: 1100px) and (min-height: 700px) {
+  .floor {
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+}
+
+.rail-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.rail-card h2,
+.rail-title {
+  margin: 0 0 6px;
+  font: 700 15px var(--font-head);
+}
+
+.rail-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  margin-bottom: 6px;
+}
+
+.rail-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.rail-row span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rail-row small {
+  color: var(--muted);
+  font-weight: 500;
+  flex: none;
+}
+
+a.rail-row:hover span {
+  color: var(--accent);
+}
+
+.rail-empty {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+
+/* Feed toolbar: tabs, pages */
+.floor-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.floor-tab {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 100px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 700 13px var(--font-body);
+  cursor: pointer;
+}
+
+.floor-tab:hover {
+  color: var(--text);
+}
+
+.floor-tab[aria-pressed="true"] {
+  background: var(--panel2);
+  color: var(--text);
+}
+
+.pager {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pager b {
+  color: var(--text);
+}
+
+.pager button {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.pager button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.link-btn {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: 700 13px var(--font-body);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+/* ────────────────────────────────────────────────────────────
+   POST CARDS (vote column on the left, like Reddit)
+   ──────────────────────────────────────────────────────────── */
+.post {
+  display: flex;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  flex: none;
+}
+
+.post:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+
+.post.pinned {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.post.pinned .pbody {
+  background: color-mix(in srgb, var(--accent) 6%, var(--panel));
+}
+
+.post.live {
+  border-color: color-mix(in srgb, var(--against) 45%, var(--line));
+}
+
+.vcol {
+  width: 48px;
+  flex: none;
+  background: color-mix(in srgb, var(--bg) 55%, var(--panel));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0;
+}
+
+.vcol b {
+  font-size: 13px;
+}
+
+.post.live .vcol {
+  justify-content: center;
+  color: var(--against);
+  background: color-mix(in srgb, var(--against) 8%, var(--panel));
+}
+
+.post.live .vcol b {
+  color: var(--text);
+}
+
+.vbtn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.vbtn.for {
+  color: var(--for);
+}
+
+.vbtn.against {
+  color: var(--against);
+}
+
+.vbtn.for:hover,
+.vbtn.for[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--for) 18%, transparent);
+}
+
+.vbtn.against:hover,
+.vbtn.against[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--against) 18%, transparent);
+}
+
+.vbtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pbody {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px 6px;
+}
+
+.pmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pmeta .who {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.pmeta .who:hover {
+  color: var(--accent);
+}
+
+.pin-label {
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  color: var(--accent);
+}
+
+.live-label {
+  font-weight: 700;
+  color: var(--against);
+}
+
+.topic {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 7px;
+}
+
+.ptitle {
+  margin: 4px 0 8px;
+  font: 700 17px/1.3 var(--font-head);
+}
+
+.post.pinned .ptitle {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.pdesc {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.split {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.split .sa {
+  color: var(--for);
+  white-space: nowrap;
+}
+
+.split .sb {
+  color: var(--against);
+  white-space: nowrap;
+}
+
+.sbar {
+  flex: 1;
+  display: flex;
+  height: 6px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--against);
+}
+
+.sbar span {
+  background: var(--for);
+}
+
+.sbar.empty {
+  background: var(--line);
+}
+
+.reason-line {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reason-line b.for {
+  color: var(--for);
+}
+
+.reason-line b.against {
+  color: var(--against);
+}
+
+.pacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 4px 0 0 -8px;
+}
+
+.act {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 100px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 500 12px var(--font-body);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.act:hover,
+.act[aria-expanded="true"],
+.act[aria-pressed="true"] {
+  background: var(--panel2);
+  color: var(--text);
+}
+
+.act.ai {
+  color: #b9a7f7;
+}
+
+[data-theme="light"] .act.ai {
+  color: #6b3fb8;
+}
+
+.act .ico,
+.vbtn .ico,
+.pager .ico {
+  width: 16px;
+  height: 16px;
+}
+
+.changed {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--good);
+  font-size: 12px;
+  font-weight: 700;
+  padding-right: 4px;
+}
+
+.changed .ico {
+  width: 14px;
+  height: 14px;
+}
+
+/* The panel that opens under a card (reasons, change my mind) */
+.ppanel {
+  border-top: 1px solid var(--line);
+  margin: 8px 0 6px;
+  padding-top: 10px;
+}
+
+.reason-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.reason-col h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.reason-col.for h4 {
+  color: var(--for);
+}
+
+.reason-col.against h4 {
+  color: var(--against);
+}
+
+.reason-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.reason {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--panel2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.reason p {
+  margin: 0 0 4px;
+}
+
+.reason-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.agree-btn {
+  margin-left: auto;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  border-radius: 100px;
+  font: 700 11px var(--font-body);
+  padding: 3px 9px;
+  cursor: pointer;
+}
+
+.agree-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.reason-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: flex-end;
+}
+
+.reason-form textarea {
+  flex: 1;
+  min-height: 42px;
+  max-height: 120px;
+  resize: vertical;
+}
+
+.mind-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+
+/* ────────────────────────────────────────────────────────────
+   DEBATER TITLES
+   ──────────────────────────────────────────────────────────── */
+.ttl {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 5px;
+  padding: 2px 6px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.t-rookie { color: #c9cee0; background: #1d2340; }
+.t-speaker { color: #7ab0ff; background: #13204a; }
+.t-orator { color: #c4b5fd; background: #241a45; }
+.t-adv { color: #6ee7b7; background: #10261f; }
+.t-grand { color: #ffcf5c; background: #2e2410; }
+
+[data-theme="light"] .t-rookie { color: #4b5368; background: #e8ebf3; }
+[data-theme="light"] .t-speaker { color: #1f5fd6; background: #e3edff; }
+[data-theme="light"] .t-orator { color: #6b3fb8; background: #efe8fb; }
+[data-theme="light"] .t-adv { color: #047857; background: #e2f5ee; }
+[data-theme="light"] .t-grand { color: #92400e; background: #fdf1dc; }
+
+.progress {
+  height: 5px;
+  border-radius: 9px;
+  background: var(--line);
+  overflow: hidden;
+  margin: 10px 0;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.mini-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  text-align: center;
+}
+
+.mini-stat {
+  background: var(--panel2);
+  border-radius: 10px;
+  padding: 8px 2px;
+}
+
+.mini-stat b {
+  display: block;
+  font: 700 17px var(--font-head);
+}
+
+.mini-stat small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.c-warn { color: var(--warn); }
+.c-good { color: var(--good); }
+
+.me-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.me-row img,
+.me-row .avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+
+.me-row b {
+  font-size: 14px;
+}
+
+.me-row small {
+  color: var(--muted);
+}
+
+/* Debates page: topic chips and filters */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 100px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font: 700 12px var(--font-body);
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.opt input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+
+.floor-search {
+  flex: 1 1 260px;
+  max-width: 460px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 100px;
+  padding: 0 16px;
+  height: 42px;
+  color: var(--muted);
+}
+
+.floor-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  color: var(--text);
+  font: 15px var(--font-body);
+  padding: 0;
+  margin: 0;
+}
+
+.floor-search:focus-within {
+  border-color: var(--accent);
+}
+
+.floor-empty {
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  padding: 26px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* ────────────────────────────────────────────────────────────
+   HALL OF FAME
+   ──────────────────────────────────────────────────────────── */
+.fame-table {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.fame-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 90px 80px 90px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+a.fame-row:hover {
+  background: var(--panel2);
+}
+
+.fame-row.head {
+  border-top: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+
+.fame-row.me {
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+}
+
+.fame-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fame-who b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ladder-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.ladder-row b {
+  flex: 1;
+}
+
+.ladder-row small {
+  color: var(--muted);
+}
+
+.ladder-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+@media (max-width: 620px) {
+  .fame-row {
+    grid-template-columns: 26px minmax(0, 1fr) 70px 60px;
+  }
+  .fame-row > :nth-child(5) {
+    display: none;
+  }
+  .reason-cols {
+    grid-template-columns: 1fr;
+  }
+  .floor-rail {
+    max-width: none;
+  }
+}
+
+/* ────────────────────────────────────────────────────────────
+   PROFILE, ARENA AND ABOUT on one screen
+   ──────────────────────────────────────────────────────────── */
+@media (min-width: 1100px) and (min-height: 700px) {
+  body.one-screen[data-page="profile"] #peopleContent {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    align-content: start;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  body.one-screen[data-page="profile"] #peopleContent > * {
+    margin: 0 !important;
+  }
+  body.one-screen[data-page="profile"] #debateRecord {
+    display: contents;
+  }
+  body.one-screen[data-page="profile"] #debateRecord > .card {
+    margin: 0;
+  }
+  body.one-screen[data-page="profile"] #editCard,
+  body.one-screen[data-page="profile"] #peopleList {
+    grid-column: 1 / -1;
+  }
+
+  body.one-screen[data-page="arena"] .arena-layout {
+    flex: 1;
+    min-height: 0;
+  }
+  body.one-screen[data-page="arena"] .arena-layout > .floor-col {
+    max-height: 100%;
+  }
+}
+
+.arena-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.arena-layout > .floor-col > .grid.two {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.arena-layout .card p {
+  margin-bottom: 8px;
+}
+
+.arena-layout .section-head {
+  margin: 4px 0 10px;
+}
+
+@media (max-width: 900px) {
+  .arena-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.title-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-top: 10px;
+}
+
+/* An open 1v1 room takes the whole area; the room lists come back when you close it */
+#activeRoom:not(.hidden) ~ .arena-layout {
+  display: none;
+}
+
+@media (min-width: 1100px) and (min-height: 700px) {
+  body.one-screen[data-page="arena"] #activeRoom:not(.hidden) {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin-bottom: 0;
+  }
+  body.one-screen[data-page="about"] #pageContent {
+    overflow-y: auto;
+  }
+  body.one-screen[data-page="about"] .hero {
+    padding: 22px 26px;
+    margin-bottom: 16px;
+  }
+  body.one-screen[data-page="about"] .grid.two {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.watch-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 100px;
+  background: var(--against);
+  color: var(--on-accent);
+  font-weight: 700;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.watch-btn .ico {
+  width: 16px;
+  height: 16px;
+}
+
+@media (min-width: 1100px) and (min-height: 700px) {
+  body.one-screen[data-page="arena"] .arena-layout .card > p:not(.muted) {
+    display: none;
+  }
+  body.one-screen[data-page="arena"] .arena-layout .card > .notice {
+    display: none;
+  }
+}
+
+.arena-layout > .floor-col > .card {
+  margin-top: 14px;
+}

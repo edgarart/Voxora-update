@@ -116,14 +116,25 @@
   const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
   function recordHTML(rec, isMe) {
+    if (!rec.played && window.VoxoraFeed) {
+      return `<div class="title-line"><span>${window.VoxoraFeed.titleBadge({ wins: 0 })} <span class="muted">Win 3 debates to become a Speaker</span></span></div>
+        <p class="muted">${isMe ? "You haven't finished a 1v1 debate yet." : "No finished 1v1 debates yet."} <a class="text-link" href="arena.html">${isMe ? "Enter the 1v1 Arena →" : "Watch live debates →"}</a></p>`;
+    }
     if (!rec.played) {
       return `<p class="muted">${isMe ? "You haven't finished a 1v1 debate yet." : "No finished 1v1 debates yet."} <a class="text-link" href="arena.html">${isMe ? "Enter the 1v1 Arena →" : "Watch live debates →"}</a></p>`;
     }
     const outcomeName = { W: "Win", L: "Loss", D: "Draw" };
+    const F = window.VoxoraFeed;
+    const titleBlock = F ? (() => {
+      const r = { wins: rec.wins, best_streak: rec.best, minds_changed: rec.minds || 0 };
+      const next = F.nextTitle(r);
+      return `<div class="title-line"><span>${F.titleBadge(r)} <span class="muted">${next ? (next.needsStreak ? `A 10-win streak to ${next.title.name}` : `${next.need} more ${next.need === 1 ? "win" : "wins"} to ${next.title.name}`) : "Top title reached"}</span></span><span class="muted">${rec.minds || 0} minds changed</span></div>
+        <div class="progress"><span style="width:${Math.round((next ? next.progress : 1) * 100)}%"></span></div>`;
+    })() : "";
     const pips = rec.recent
       .map((g) => `<span class="form-pip ${g.outcome.toLowerCase()}" title="${outcomeName[g.outcome]}${g.topic ? ": " + esc(g.topic) : ""}">${g.outcome}</span>`)
       .join("");
-    return `
+    return `${titleBlock}
       <div class="record-grid">
         <div class="record-stat streak"><div class="stat-label">Current win streak</div><div class="stat">${rec.current}</div></div>
         <div class="record-stat"><div class="stat-label">Best streak</div><div class="stat">${rec.best}</div></div>
@@ -162,9 +173,11 @@
     ]);
 
     if (!$("recordBody")) return; // the page changed while loading
+    let minds = 0;
+    if (window.VoxoraFeed) minds = (await window.VoxoraFeed.records([userId]))[userId]?.minds_changed || 0;
     $("recordBody").innerHTML = stats.error
       ? '<p class="muted">1v1 stats aren\'t available yet.</p>'
-      : recordHTML(computeRecord(stats.data || []), isMe);
+      : recordHTML({ ...computeRecord(stats.data || []), minds }, isMe);
 
     if (posted.error) {
       $("postedBody").innerHTML = '<p class="muted">Debates could not be loaded. Please refresh the page.</p>';

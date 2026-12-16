@@ -204,4 +204,13 @@
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") setMoreOpen(false);
   });
+
+  // A debate's "Spar AI" button opens this page with ?motion=…
+  const motionParam = new URLSearchParams(location.search).get("motion");
+  if (motionParam) {
+    ["aiTopic", "researchTopic"].forEach((id) => {
+      const box = document.getElementById(id);
+      if (box) box.value = motionParam.slice(0, 300);
+    });
+  }
 })();
